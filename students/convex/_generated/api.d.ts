@@ -19,9 +19,13 @@ import type * as duolingo from "../duolingo.js";
 import type * as historicalImport from "../historicalImport.js";
 import type * as http from "../http.js";
 import type * as importSession from "../importSession.js";
+import type * as levelForm from "../levelForm.js";
+import type * as levels from "../levels.js";
 import type * as lib_attendanceMerge from "../lib/attendanceMerge.js";
+import type * as lib_cambridgeResults from "../lib/cambridgeResults.js";
 import type * as lib_csv from "../lib/csv.js";
 import type * as lib_historicalNames from "../lib/historicalNames.js";
+import type * as lib_levels from "../lib/levels.js";
 import type * as lib_matching from "../lib/matching.js";
 import type * as lib_passwordRule from "../lib/passwordRule.js";
 import type * as mergeDuplicateSessions from "../mergeDuplicateSessions.js";
@@ -48,9 +52,13 @@ declare const fullApi: ApiFromModules<{
   historicalImport: typeof historicalImport;
   http: typeof http;
   importSession: typeof importSession;
+  levelForm: typeof levelForm;
+  levels: typeof levels;
   "lib/attendanceMerge": typeof lib_attendanceMerge;
+  "lib/cambridgeResults": typeof lib_cambridgeResults;
   "lib/csv": typeof lib_csv;
   "lib/historicalNames": typeof lib_historicalNames;
+  "lib/levels": typeof lib_levels;
   "lib/matching": typeof lib_matching;
   "lib/passwordRule": typeof lib_passwordRule;
   mergeDuplicateSessions: typeof mergeDuplicateSessions;
@@ -86,4 +94,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

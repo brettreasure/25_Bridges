@@ -1,10 +1,13 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Register from "./pages/Register";
+import Level from "./pages/Level";
 import AdminShell from "./admin/AdminShell";
 import AdminHome from "./admin/AdminHome";
 import Pending from "./admin/Pending";
 import People from "./admin/People";
 import PersonDetail from "./admin/PersonDetail";
+import AddPerson from "./admin/AddPerson";
+import Levels from "./admin/Levels";
 import Import from "./admin/Import";
 import Sessions from "./admin/Sessions";
 import ReviewQueue from "./admin/ReviewQueue";
@@ -18,6 +21,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/register" replace />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/level" element={<Level />} />
       <Route path="/portal/claim" element={<ClaimAccount />} />
       <Route path="/portal" element={<PortalShell />}>
         <Route index element={<HouseholdDashboard />} />
@@ -26,7 +30,9 @@ export default function App() {
         <Route index element={<AdminHome />} />
         <Route path="pending" element={<Pending />} />
         <Route path="people" element={<People />} />
+        <Route path="people/new" element={<AddPerson />} />
         <Route path="people/:id" element={<PersonDetail />} />
+        <Route path="levels" element={<Levels />} />
         <Route path="import" element={<Import />} />
         <Route path="import/:sessionId/review" element={<ReviewQueue />} />
         <Route path="sessions" element={<Sessions />} />

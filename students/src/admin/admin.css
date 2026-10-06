@@ -266,3 +266,110 @@ textarea.input {
   border-radius: 999px;
   padding: 3px 9px;
 }
+
+/* English levels (BUILD_SPEC_LEVELS.md) */
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.level-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chartreuse);
+}
+
+.level-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-bottom: 1rem;
+  font-size: 13.5px;
+}
+
+.level-filter label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.nav-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--chartreuse);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.level-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.level-tile {
+  flex: 1 1 90px;
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: #fff;
+}
+
+.level-tile-count {
+  font-family: var(--serif);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.level-tile-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .admin-nav,
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .admin-main {
+    max-width: none;
+    padding: 0;
+  }
+  .class-list-print h2 {
+    margin-top: 1.25rem;
+    page-break-after: avoid;
+  }
+  .class-list-print ol {
+    margin: 0.25rem 0 0;
+    padding-left: 1.75rem;
+  }
+  .class-list-print li {
+    page-break-inside: avoid;
+  }
+}

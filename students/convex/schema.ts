@@ -7,6 +7,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
+import { cefrValidator, sourceTestValidator } from "./lib/cambridgeResults";
 
 export default defineSchema({
   ...authTables,
@@ -99,10 +100,18 @@ export default defineSchema({
     approvedBy: v.optional(v.string()), // admin identifier
     approvedAt: v.optional(v.number()), // epoch ms
 
+    // Denormalised from levelRecords for fast sort/filter — always equals
+    // the cefr of this person's most recent levelRecords row, kept in sync
+    // by convex/lib/levels.ts's recomputeCurrentLevel inside every mutation
+    // that adds/deletes a record. See BUILD_SPEC_LEVELS.md §3.
+    currentLevel: v.optional(cefrValidator),
+    currentLevelUpdatedAt: v.optional(v.number()), // epoch ms
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_role", ["role"])
+    .index("by_currentLevel", ["currentLevel"])
     .index("by_approvalStatus", ["approvalStatus"])
     .index("by_camp", ["camp"])
     // Uniqueness for `nickname` is enforced in application code, not by
@@ -134,6 +143,61 @@ export default defineSchema({
     notes: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_person", ["personId"]),
+
+  // ---------------------------------------------------------------------
+  // levelRecords: CEFR level history (Cambridge "Test your English"
+  // results, self-reported via /level, or teacher assessments). Never
+  // overwritten — same pattern as duolingoRecords. See BUILD_SPEC_LEVELS.md.
+  // ---------------------------------------------------------------------
+  levelRecords: defineTable({
+    personId: v.id("people"),
+    cefr: cefrValidator,
+    sourceTest: sourceTestValidator,
+    resultLabel: v.optional(v.string()), // e.g. "A1 Movers", exactly as picked
+    testDate: v.string(), // ISO "YYYY-MM-DD"
+    entrySource: v.union(v.literal("self_form"), v.literal("admin")),
+    recordedBy: v.optional(v.string()), // admin email, or "self"
+    verified: v.boolean(), // self_form → false; admin entries → true
+    verifiedBy: v.optional(v.string()),
+    verifiedAt: v.optional(v.number()),
+    supersededPreviousLevel: v.optional(cefrValidator), // currentLevel before this entry
+    notes: v.optional(v.string()), // admin-only
+    createdAt: v.number(),
+  })
+    .index("by_person", ["personId"])
+    .index("by_verified", ["verified"]),
+
+  // ---------------------------------------------------------------------
+  // levelRequests: "I can't find my name" submissions from /level. Never
+  // creates a people row on its own — an admin links/creates/ignores.
+  // ---------------------------------------------------------------------
+  levelRequests: defineTable({
+    typedName: v.string(),
+    cefr: cefrValidator,
+    sourceTest: sourceTestValidator,
+    resultLabel: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("linked"),
+      v.literal("created"),
+      v.literal("ignored")
+    ),
+    resolvedPersonId: v.optional(v.id("people")),
+    resolvedBy: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  }).index("by_status", ["status"]),
+
+  // ---------------------------------------------------------------------
+  // appSettings: simple key/value. Currently just "levelFormCode" — the
+  // class code that gates the public /level form.
+  // ---------------------------------------------------------------------
+  appSettings: defineTable({
+    key: v.string(),
+    value: v.string(),
+    updatedBy: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   // ---------------------------------------------------------------------
   // classSessions: one row per class, created when a Zoom CSV is

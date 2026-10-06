@@ -6,6 +6,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { formatAge } from "../lib/age";
 import DuolingoSection from "./DuolingoSection";
+import LevelSection from "./LevelSection";
 import AttendanceHistorySection from "./AttendanceHistorySection";
 import HouseholdPasswordSection from "./HouseholdPasswordSection";
 import ParentGuardianConsentSection from "./ParentGuardianConsentSection";
@@ -186,6 +187,10 @@ export default function PersonDetail() {
           />
         </div>
       )}
+
+      <div style={{ marginTop: "2rem" }}>
+        <LevelSection personId={person._id} />
+      </div>
 
       <div style={{ marginTop: "2rem" }}>
         <DuolingoSection personId={person._id} />
