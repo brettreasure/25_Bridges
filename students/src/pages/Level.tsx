@@ -150,6 +150,7 @@ export default function Level() {
       }
     }, 300);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- searchNames/handleGate are stable for this purpose; re-running on them would re-fire searches
   }, [query, screen, code]);
 
   async function handleCode(e: FormEvent) {
