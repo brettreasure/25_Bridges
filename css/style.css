@@ -287,6 +287,11 @@ img { display: block; max-width: 100%; }
   padding: 8px 12px;
   transform: rotate(-10deg);
 }
+.stamp--urgent {
+  border-width: 6px;
+  font-size: 26px;
+  padding: 16px 24px;
+}
 .profile-name {
   font-family: var(--serif);
   font-size: 22px;
