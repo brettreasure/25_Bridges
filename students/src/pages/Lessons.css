@@ -1,0 +1,250 @@
+/* Teacher /lessons page (inside PortalShell, so admin.css is loaded). */
+
+.lessons-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.lessons-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--ink-14);
+  margin: 0.5rem 0 1.5rem;
+}
+
+.lessons-tabs button {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-56);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 10px 14px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+
+.lessons-tabs button[aria-selected="true"] {
+  color: var(--navy);
+  border-bottom-color: var(--navy);
+}
+
+.lessons-step {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-56);
+  margin: 1.75rem 0 0.75rem;
+}
+
+.lessons-courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.lessons-course,
+.lessons-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--ink-14);
+  border-radius: 6px;
+  padding: 16px 18px;
+  cursor: pointer;
+}
+
+.lessons-course {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.2;
+  min-height: 88px;
+}
+
+.lessons-course span {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--ink-56);
+}
+
+.lessons-course[aria-pressed="true"],
+.lessons-track[aria-pressed="true"] {
+  border-color: var(--navy);
+  box-shadow: inset 0 0 0 1px var(--navy);
+}
+
+.lessons-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lessons-track-name {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.lessons-track-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-56);
+}
+
+.lessons-next {
+  background: #fff;
+  border: 2px solid var(--navy);
+  border-radius: 8px;
+  padding: 22px 24px;
+}
+
+.lessons-next-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--navy);
+}
+
+.lessons-next h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.2;
+  margin: 8px 0 18px;
+}
+
+.lessons-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lessons-actions .btn {
+  min-height: 42px;
+  padding: 10px 20px;
+  font-size: 15px;
+}
+
+.lessons-upcoming {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  opacity: 0.55;
+}
+
+.lessons-upcoming li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--ink-08);
+  font-size: 14px;
+}
+
+.lessons-upcoming a {
+  color: var(--navy);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.lessons-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lessons-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #fff;
+  border: 1px solid var(--ink-14);
+  border-radius: 6px;
+  padding: 14px 18px;
+}
+
+.lessons-card-title {
+  font-size: 15px;
+}
+
+.lessons-banner {
+  background: var(--ink-04);
+  border: 1px solid var(--ink-14);
+  border-left: 4px solid var(--chartreuse);
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.lessons-banner p + p,
+.lessons-banner p + ul {
+  margin-top: 6px;
+}
+
+.lessons-banner ul {
+  margin: 4px 0 0;
+  padding-left: 1.25rem;
+}
+
+.lessons-banner-error {
+  border-left-color: var(--danger);
+}
+
+.lessons-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.lessons-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 32px);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: 14px;
+  box-shadow: 0 6px 24px rgba(14, 14, 20, 0.25);
+  z-index: 10;
+}
+
+.lessons-toast-close {
+  background: none;
+  border: none;
+  color: var(--paper);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.lessons-toast-error {
+  flex-basis: 100%;
+  color: #f2b8a6;
+}

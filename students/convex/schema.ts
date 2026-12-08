@@ -200,6 +200,53 @@ export default defineSchema({
   }).index("by_key", ["key"]),
 
   // ---------------------------------------------------------------------
+  // Lesson queue & Study vault (BUILD_SPEC_LESSONS.md §8). Titles and
+  // links to Engoo lessons only — never Engoo content.
+  //
+  // lessonTracks: an ordered set of Engoo lessons at one Engoo level. A
+  // track belongs to exactly one pool: "class" (teacher queue) or "vault"
+  // (student self-study) — that's what keeps the two from overlapping.
+  // CEFR is DERIVED from engooLevel via convex/lib/engooLevels.ts.
+  // ---------------------------------------------------------------------
+  lessonTracks: defineTable({
+    name: v.string(), // "English for Young Learners — Level 1"
+    courseName: v.string(), // "English for Young Learners"
+    engooLevel: v.number(), // 1–10
+    pool: v.union(v.literal("class"), v.literal("vault")),
+    sequenced: v.boolean(), // teach in order, one "Next up" at a time
+    sortOrder: v.number(), // display order within the course
+    active: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_pool", ["pool"])
+    .index("by_course", ["courseName"]),
+
+  lessons: defineTable({
+    trackId: v.id("lessonTracks"),
+    position: v.number(), // 1-based order within the track
+    title: v.string(),
+    engooUrl: v.string(), // canonical (query string stripped); unique
+    active: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_track_position", ["trackId", "position"])
+    .index("by_url", ["engooUrl"]),
+
+  // One row per "Teach this" click. Queues are per teacher: "taught"
+  // means taught by THIS teacher. A teacher is a `people` row with role
+  // "teacher" (see convex/lib/teacher.ts). No class groups yet.
+  lessonLogs: defineTable({
+    teacherId: v.id("people"),
+    lessonId: v.id("lessons"),
+    trackId: v.id("lessonTracks"), // denormalised for per-track queries
+    taughtOn: v.string(), // "YYYY-MM-DD", Australia/Perth, set on the server
+    createdAt: v.number(),
+  })
+    .index("by_teacher_track", ["teacherId", "trackId"])
+    .index("by_teacher_date", ["teacherId", "taughtOn"])
+    .index("by_lesson", ["lessonId"]),
+
+  // ---------------------------------------------------------------------
   // classSessions: one row per class, created when a Zoom CSV is
   // imported (or manually, if attendance is ever logged without a CSV).
   // ---------------------------------------------------------------------

@@ -17,6 +17,7 @@ function AdminNav() {
         Levels
         {!!pendingLevelRequests && <span className="nav-count">{pendingLevelRequests}</span>}
       </Link>
+      <Link to="/admin/lessons">Lessons</Link>
       <Link to="/admin/import">Import</Link>
       <Link to="/admin/sessions">Sessions</Link>
       <Link to="/admin/export">Export</Link>

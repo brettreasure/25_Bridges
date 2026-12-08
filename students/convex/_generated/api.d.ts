@@ -19,20 +19,26 @@ import type * as duolingo from "../duolingo.js";
 import type * as historicalImport from "../historicalImport.js";
 import type * as http from "../http.js";
 import type * as importSession from "../importSession.js";
+import type * as lessons from "../lessons.js";
+import type * as lessonsAdmin from "../lessonsAdmin.js";
 import type * as levelForm from "../levelForm.js";
 import type * as levels from "../levels.js";
 import type * as lib_attendanceMerge from "../lib/attendanceMerge.js";
 import type * as lib_cambridgeResults from "../lib/cambridgeResults.js";
 import type * as lib_csv from "../lib/csv.js";
+import type * as lib_engooLevels from "../lib/engooLevels.js";
 import type * as lib_historicalNames from "../lib/historicalNames.js";
+import type * as lib_lessons from "../lib/lessons.js";
 import type * as lib_levels from "../lib/levels.js";
 import type * as lib_matching from "../lib/matching.js";
 import type * as lib_passwordRule from "../lib/passwordRule.js";
+import type * as lib_teacher from "../lib/teacher.js";
 import type * as mergeDuplicateSessions from "../mergeDuplicateSessions.js";
 import type * as people from "../people.js";
 import type * as portal from "../portal.js";
 import type * as portalGuard from "../portalGuard.js";
 import type * as reviewQueue from "../reviewQueue.js";
+import type * as study from "../study.js";
 
 import type {
   ApiFromModules,
@@ -52,20 +58,26 @@ declare const fullApi: ApiFromModules<{
   historicalImport: typeof historicalImport;
   http: typeof http;
   importSession: typeof importSession;
+  lessons: typeof lessons;
+  lessonsAdmin: typeof lessonsAdmin;
   levelForm: typeof levelForm;
   levels: typeof levels;
   "lib/attendanceMerge": typeof lib_attendanceMerge;
   "lib/cambridgeResults": typeof lib_cambridgeResults;
   "lib/csv": typeof lib_csv;
+  "lib/engooLevels": typeof lib_engooLevels;
   "lib/historicalNames": typeof lib_historicalNames;
+  "lib/lessons": typeof lib_lessons;
   "lib/levels": typeof lib_levels;
   "lib/matching": typeof lib_matching;
   "lib/passwordRule": typeof lib_passwordRule;
+  "lib/teacher": typeof lib_teacher;
   mergeDuplicateSessions: typeof mergeDuplicateSessions;
   people: typeof people;
   portal: typeof portal;
   portalGuard: typeof portalGuard;
   reviewQueue: typeof reviewQueue;
+  study: typeof study;
 }>;
 
 /**
