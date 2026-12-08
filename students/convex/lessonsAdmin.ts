@@ -5,7 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireAdmin } from "./adminGuard";
 import { cefrForEngooLevel, isEngooLevel } from "./lib/engooLevels";
-import { SEED_TRACKS, canonicalEngooUrl } from "./lib/lessons";
+import { canonicalEngooUrl } from "./lib/lessons";
 
 const poolValidator = v.union(v.literal("class"), v.literal("vault"));
 
@@ -101,22 +101,6 @@ export const deleteTrack = mutation({
   },
 });
 
-// Creates the §10 starter tracks. Idempotent: skips any name that exists.
-export const seedTracks = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-    const existing = new Set((await ctx.db.query("lessonTracks").collect()).map((t) => t.name.toLowerCase()));
-    let created = 0;
-    for (const t of SEED_TRACKS) {
-      if (existing.has(t.name.toLowerCase())) continue;
-      await ctx.db.insert("lessonTracks", { ...t, sortOrder: t.engooLevel, active: true, createdAt: Date.now() });
-      created++;
-    }
-    return { created, skipped: SEED_TRACKS.length - created };
-  },
-});
-
 // ---------------------------------------------------------------------
 // Lessons
 // ---------------------------------------------------------------------
@@ -152,55 +136,127 @@ export const lookupUrls = query({
   },
 });
 
-// Upsert by URL: re-importing a track updates titles and positions without
+interface LessonRow {
+  position: number;
+  title: string;
+  engooUrl: string;
+}
+
+// Checks one row; returns the cleaned row plus any problems. `seen` catches
+// a URL that appears twice in the same import.
+function checkLessonRow(r: LessonRow, line: string, seen: Set<string>, errors: string[]): LessonRow {
+  const url = canonicalEngooUrl(r.engooUrl);
+  const title = r.title.trim();
+  if (!url) errors.push(`${line}: not an Engoo lesson URL.`);
+  else if (seen.has(url)) errors.push(`${line}: the same URL appears twice.`);
+  if (!title) errors.push(`${line}: title is missing.`);
+  if (!Number.isInteger(r.position) || r.position < 1) errors.push(`${line}: position must be a whole number from 1.`);
+  if (url) seen.add(url);
+  return { position: r.position, title, engooUrl: url ?? "" };
+}
+
+// Upsert by URL: re-importing updates titles and positions without
 // duplicating rows. A URL that already belongs to a DIFFERENT track is
-// refused, so a lesson can't slip from one pool into the other.
+// refused, so a lesson can't slip from one pool into the other. Throws
+// (rolling back the whole mutation) if any row is refused.
+async function upsertLessons(ctx: MutationCtx, rows: (LessonRow & { trackId: Id<"lessonTracks"> })[]) {
+  const errors: string[] = [];
+  const existing = new Map<string, Doc<"lessons">>();
+  for (const r of rows) {
+    const found = await ctx.db.query("lessons").withIndex("by_url", (q) => q.eq("engooUrl", r.engooUrl)).first();
+    if (!found) continue;
+    existing.set(r.engooUrl, found);
+    if (found.trackId !== r.trackId) {
+      const other = await ctx.db.get(found.trackId);
+      errors.push(`"${r.title}" is already in another track (${other?.name ?? "unknown"}).`);
+    }
+  }
+  if (errors.length) throw new ConvexError(errors.join(" "));
+
+  let inserted = 0;
+  let updated = 0;
+  for (const { trackId, ...r } of rows) {
+    const found = existing.get(r.engooUrl);
+    if (found) {
+      await ctx.db.patch(found._id, { title: r.title, position: r.position });
+      updated++;
+    } else {
+      await ctx.db.insert("lessons", { trackId, ...r, active: true, createdAt: Date.now() });
+      inserted++;
+    }
+  }
+  return { inserted, updated };
+}
+
+const lessonRowValidator = v.object({ position: v.number(), title: v.string(), engooUrl: v.string() });
+
+// One track at a time: position, title, URL.
 export const importLessons = mutation({
-  args: {
-    trackId: v.id("lessonTracks"),
-    rows: v.array(v.object({ position: v.number(), title: v.string(), engooUrl: v.string() })),
-  },
+  args: { trackId: v.id("lessonTracks"), rows: v.array(lessonRowValidator) },
   handler: async (ctx, { trackId, rows }) => {
     await requireAdmin(ctx);
     if (!(await ctx.db.get(trackId))) throw new ConvexError("Track not found.");
-
     const errors: string[] = [];
     const seen = new Set<string>();
+    const clean = rows.map((r, i) => checkLessonRow(r, `Row ${i + 1}`, seen, errors));
+    if (errors.length) throw new ConvexError(errors.join(" "));
+    return await upsertLessons(ctx, clean.map((r) => ({ ...r, trackId })));
+  },
+});
+
+// Whole catalogue (engoo-lessons.csv): every row names its track, course,
+// Engoo level and pool. Tracks are matched by name; a missing one is created
+// from the file (unsequenced, active, in file order within its course). An
+// existing track keeps its settings — only its lessons are updated.
+export const importCatalogue = mutation({
+  args: {
+    rows: v.array(
+      v.object({
+        track: v.string(),
+        courseName: v.string(),
+        engooLevel: v.number(),
+        pool: poolValidator,
+        position: v.number(),
+        title: v.string(),
+        engooUrl: v.string(),
+      })
+    ),
+  },
+  handler: async (ctx, { rows }) => {
+    await requireAdmin(ctx);
+    const errors: string[] = [];
+    const seen = new Set<string>();
+    // Each new track's settings, from its first row; later rows must agree.
+    const fileTracks = new Map<string, { name: string; courseName: string; engooLevel: number; pool: "class" | "vault" }>();
     const clean = rows.map((r, i) => {
-      const url = canonicalEngooUrl(r.engooUrl);
-      const title = r.title.trim();
-      const line = `Row ${i + 1}`;
-      if (!url) errors.push(`${line}: not an Engoo lesson URL.`);
-      else if (seen.has(url)) errors.push(`${line}: the same URL appears twice.`);
-      if (!title) errors.push(`${line}: title is missing.`);
-      if (!Number.isInteger(r.position) || r.position < 1) errors.push(`${line}: position must be a whole number from 1.`);
-      if (url) seen.add(url);
-      return { position: r.position, title, engooUrl: url ?? "" };
+      const line = `Row ${i + 2}`; // +1 for the header, +1 for 1-based
+      const name = r.track.trim();
+      const courseName = r.courseName.trim();
+      if (!name || !courseName) errors.push(`${line}: track and course are required.`);
+      if (!isEngooLevel(r.engooLevel)) errors.push(`${line}: Engoo level must be 1 to 10.`);
+      const key = name.toLowerCase();
+      const first = fileTracks.get(key);
+      if (!first) fileTracks.set(key, { name, courseName, engooLevel: r.engooLevel, pool: r.pool });
+      else if (first.courseName !== courseName || first.engooLevel !== r.engooLevel || first.pool !== r.pool)
+        errors.push(`${line}: "${name}" has a different course, level or pool from its earlier rows.`);
+      return { key, ...checkLessonRow(r, line, seen, errors) };
     });
     if (errors.length) throw new ConvexError(errors.join(" "));
 
-    for (const r of clean) {
-      const existing = await ctx.db.query("lessons").withIndex("by_url", (q) => q.eq("engooUrl", r.engooUrl)).first();
-      if (existing && existing.trackId !== trackId) {
-        const other = await ctx.db.get(existing.trackId);
-        errors.push(`"${r.title}" is already in another track (${other?.name ?? "unknown"}).`);
-      }
+    const byName = new Map((await ctx.db.query("lessonTracks").collect()).map((t) => [t.name.toLowerCase(), t._id]));
+    const orderInCourse = new Map<string, number>();
+    let tracksCreated = 0;
+    for (const [key, t] of fileTracks) {
+      const sortOrder = (orderInCourse.get(t.courseName) ?? 0) + 1;
+      orderInCourse.set(t.courseName, sortOrder);
+      if (byName.has(key)) continue;
+      const id = await ctx.db.insert("lessonTracks", { ...t, sequenced: false, sortOrder, active: true, createdAt: Date.now() });
+      byName.set(key, id);
+      tracksCreated++;
     }
-    if (errors.length) throw new ConvexError(errors.join(" "));
 
-    let inserted = 0;
-    let updated = 0;
-    for (const r of clean) {
-      const existing = await ctx.db.query("lessons").withIndex("by_url", (q) => q.eq("engooUrl", r.engooUrl)).first();
-      if (existing) {
-        await ctx.db.patch(existing._id, { title: r.title, position: r.position });
-        updated++;
-      } else {
-        await ctx.db.insert("lessons", { trackId, ...r, active: true, createdAt: Date.now() });
-        inserted++;
-      }
-    }
-    return { inserted, updated };
+    const result = await upsertLessons(ctx, clean.map(({ key, ...r }) => ({ ...r, trackId: byName.get(key)! })));
+    return { ...result, tracksCreated, tracksTotal: fileTracks.size };
   },
 });
 

@@ -7,7 +7,7 @@ import { ConvexError } from "convex/values";
 import Papa from "papaparse";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { ENGOO_LEVELS } from "../../convex/lib/engooLevels";
+import { ENGOO_LEVELS, cefrForEngooLevel, isEngooLevel } from "../../convex/lib/engooLevels";
 import { CEFR_DISPLAY } from "../../convex/lib/cambridgeResults";
 import { canonicalEngooUrl, type LessonPool } from "../../convex/lib/lessons";
 import LevelBadge from "../components/LevelBadge";
@@ -41,6 +41,7 @@ export default function LessonsAdmin() {
         . A track is in exactly one of the two.
       </p>
       <Tracks selectedTrackId={selectedTrackId} onSelect={setSelectedTrackId} />
+      <ImportCatalogue />
       {selectedTrackId && <TrackLessons key={selectedTrackId} trackId={selectedTrackId} />}
       <UsageSummary />
       <LessonLog />
@@ -62,7 +63,6 @@ function Tracks({
   const tracks = useQuery(api.lessonsAdmin.listTracks, {});
   const upsertTrack = useMutation(api.lessonsAdmin.upsertTrack);
   const deleteTrack = useMutation(api.lessonsAdmin.deleteTrack);
-  const seedTracks = useMutation(api.lessonsAdmin.seedTracks);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,16 +100,6 @@ function Tracks({
     }
   }
 
-  async function seed() {
-    setError(null);
-    try {
-      const { created, skipped } = await seedTracks({});
-      setMessage(`Created ${created} starter tracks${skipped ? ` (${skipped} already existed)` : ""}.`);
-    } catch (err) {
-      setError(errorMessage(err, "Could not create the starter tracks."));
-    }
-  }
-
   return (
     <div className="card">
       <h2>Tracks</h2>
@@ -119,10 +109,7 @@ function Tracks({
         <>
           {tracks.length === 0 && (
             <p style={{ marginBottom: "0.75rem" }}>
-              No tracks yet.{" "}
-              <button type="button" className="btn btn-brand btn-sm" onClick={seed}>
-                Create the starter tracks
-              </button>
+              No tracks yet. Upload the Engoo catalogue below to create them.
             </p>
           )}
           {tracks.length > 0 && (
@@ -286,6 +273,242 @@ function AddTrack({ onAdded }: { onAdded: (id: Id<"lessonTracks">) => void }) {
       </div>
       {error && <p className="text-error">{error}</p>}
     </form>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Whole-catalogue import (engoo-lessons.csv)
+// ---------------------------------------------------------------------
+
+const CATALOGUE_COLUMNS = ["course", "track", "engoo_level", "pool", "position", "title", "url"] as const;
+
+interface CatalogueRow {
+  line: number;
+  track: string;
+  courseName: string;
+  engooLevel: number;
+  pool: LessonPool;
+  position: number;
+  title: string;
+  engooUrl: string; // canonical, or the raw text if invalid
+  problem: string | null;
+}
+
+// Columns are found by header name, so their order doesn't matter and extra
+// columns (series, engoo_lesson_no) are ignored. If a `cefr` column is
+// present it must match the CEFR derived from the Engoo level.
+function parseCatalogue(text: string): { rows: CatalogueRow[]; fileError: string | null } {
+  const { data, meta } = Papa.parse<Record<string, string>>(text.trim(), {
+    header: true,
+    skipEmptyLines: "greedy",
+    transformHeader: (h) => h.trim().toLowerCase(),
+  });
+  const missing = CATALOGUE_COLUMNS.filter((c) => !meta.fields?.includes(c));
+  if (missing.length) return { rows: [], fileError: `The file is missing these columns: ${missing.join(", ")}.` };
+
+  const seen = new Set<string>();
+  const firstOfTrack = new Map<string, CatalogueRow>();
+  const rows = data.map((raw, i): CatalogueRow => {
+    const cell = (c: string) => (raw[c] ?? "").trim();
+    const engooLevel = Number(cell("engoo_level"));
+    const position = Number(cell("position"));
+    const pool = cell("pool").toLowerCase();
+    const url = canonicalEngooUrl(cell("url"));
+    const row: CatalogueRow = {
+      line: i + 2,
+      track: cell("track"),
+      courseName: cell("course"),
+      engooLevel,
+      pool: pool as LessonPool,
+      position,
+      title: cell("title"),
+      engooUrl: url ?? cell("url"),
+      problem: null,
+    };
+    const first = firstOfTrack.get(row.track.toLowerCase());
+    let problem: string | null = null;
+    if (!row.track || !row.courseName) problem = "Track and course are required.";
+    else if (!isEngooLevel(engooLevel)) problem = "Engoo level must be 1 to 10.";
+    else if (pool !== "class" && pool !== "vault") problem = 'Pool must be "class" or "vault".';
+    else if (raw.cefr?.trim() && raw.cefr.trim() !== CEFR_DISPLAY[cefrForEngooLevel(engooLevel)])
+      problem = `CEFR "${raw.cefr.trim()}" doesn't match Engoo level ${engooLevel} (${CEFR_DISPLAY[cefrForEngooLevel(engooLevel)]}).`;
+    else if (first && (first.courseName !== row.courseName || first.engooLevel !== engooLevel || first.pool !== pool))
+      problem = `Different course, level or pool from this track's row ${first.line}.`;
+    else if (!Number.isInteger(position) || position < 1) problem = "Position must be a whole number from 1.";
+    else if (!row.title) problem = "Title is missing.";
+    else if (!url) problem = "Not an Engoo lesson URL (https://engoo.com/app/lessons/…/…).";
+    else if (seen.has(url)) problem = "This URL is in the file twice.";
+    if (url) seen.add(url);
+    if (!first && !problem) firstOfTrack.set(row.track.toLowerCase(), row);
+    return { ...row, problem };
+  });
+  return { rows, fileError: rows.length ? null : "The file has no lesson rows." };
+}
+
+function ImportCatalogue() {
+  const importCatalogue = useMutation(api.lessonsAdmin.importCatalogue);
+  const tracks = useQuery(api.lessonsAdmin.listTracks, {});
+  const [parsed, setParsed] = useState<ReturnType<typeof parseCatalogue> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const validUrls = useMemo(() => (parsed?.rows ?? []).filter((r) => !r.problem).map((r) => r.engooUrl), [parsed]);
+  const existing = useQuery(api.lessonsAdmin.lookupUrls, parsed ? { urls: validUrls } : "skip");
+
+  const rows = (parsed?.rows ?? []).map((r) => {
+    const found = existing?.[r.engooUrl];
+    const problem =
+      r.problem ??
+      (found && found.trackName.toLowerCase() !== r.track.toLowerCase() ? `Already in another track: ${found.trackName}.` : null);
+    return { ...r, problem, isUpdate: Boolean(found) };
+  });
+  const problems = rows.filter((r) => r.problem);
+  const existingNames = new Set((tracks ?? []).map((t) => t.name.toLowerCase()));
+
+  // One summary line per track, in file order.
+  const summary = new Map<
+    string,
+    { name: string; courseName: string; engooLevel: number; pool: LessonPool; isNew: boolean; added: number; updated: number }
+  >();
+  for (const r of rows) {
+    if (r.problem) continue;
+    const key = r.track.toLowerCase();
+    const s = summary.get(key) ?? {
+      name: r.track,
+      courseName: r.courseName,
+      engooLevel: r.engooLevel,
+      pool: r.pool,
+      isNew: !existingNames.has(key),
+      added: 0,
+      updated: 0,
+    };
+    if (r.isUpdate) s.updated++;
+    else s.added++;
+    summary.set(key, s);
+  }
+
+  async function onFile(file: File | undefined) {
+    setMessage(null);
+    setError(null);
+    setParsed(file ? parseCatalogue(await file.text()) : null);
+  }
+
+  async function save() {
+    setError(null);
+    setSaving(true);
+    try {
+      const result = await importCatalogue({
+        rows: rows.map((r) => ({
+          track: r.track,
+          courseName: r.courseName,
+          engooLevel: r.engooLevel,
+          pool: r.pool,
+          position: r.position,
+          title: r.title,
+          engooUrl: r.engooUrl,
+        })),
+      });
+      setMessage(
+        `Saved: ${result.tracksCreated} new tracks (of ${result.tracksTotal} in the file), ${result.inserted} new lessons, ${result.updated} updated.`
+      );
+      setParsed(null);
+    } catch (err) {
+      setError(errorMessage(err, "Could not import the catalogue."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Import the Engoo catalogue</h2>
+      <p className="text-secondary" style={{ marginBottom: "0.5rem" }}>
+        Upload <code>engoo-lessons.csv</code>: one row per lesson with the columns{" "}
+        <code>course, track, engoo_level, pool, position, title, url</code> (others are ignored). Tracks are matched by name; any
+        that don&apos;t exist are created from the file. Existing tracks keep their settings and only their lessons are updated.
+        Re-uploading never duplicates anything. New tracks start unsequenced: tick <strong>Sequenced</strong> above for
+        English for Young Learners Levels 1–3.
+      </p>
+      <label className="btn btn-secondary btn-sm">
+        Upload CSV
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          hidden
+          onChange={(e) => {
+            onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+
+      {parsed?.fileError && <p className="text-error">{parsed.fileError}</p>}
+      {parsed && !parsed.fileError && (
+        <>
+          {problems.length > 0 && (
+            <div style={{ marginTop: "0.75rem" }}>
+              <p className="text-error">
+                {problems.length} row(s) need fixing in the file before it can be saved:
+              </p>
+              <ul className="text-error" style={{ fontSize: 13 }}>
+                {problems.slice(0, 50).map((r) => (
+                  <li key={r.line}>
+                    Row {r.line} ({r.title || "no title"}): {r.problem}
+                  </li>
+                ))}
+                {problems.length > 50 && <li>…and {problems.length - 50} more.</li>}
+              </ul>
+            </div>
+          )}
+          <div style={{ overflowX: "auto" }}>
+            <table className="tbl" style={{ marginTop: "0.75rem" }}>
+              <thead>
+                <tr>
+                  <th>Track</th>
+                  <th>Engoo</th>
+                  <th>CEFR</th>
+                  <th>Pool</th>
+                  <th>New or existing</th>
+                  <th>New lessons</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...summary.values()].map((t) => (
+                  <tr key={t.name}>
+                    <td style={{ minWidth: 220 }}>
+                      {t.name}
+                      <div className="text-secondary">{t.courseName}</div>
+                    </td>
+                    <td>{t.engooLevel}</td>
+                    <td>
+                      <LevelBadge cefr={cefrForEngooLevel(t.engooLevel)} />
+                    </td>
+                    <td>{POOL_NAME[t.pool]}</td>
+                    <td>{t.isNew ? "New" : "Existing"}</td>
+                    <td>{t.added}</td>
+                    <td>{t.updated}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ marginTop: "0.75rem" }}>
+            <button
+              type="button"
+              className="btn btn-brand"
+              disabled={rows.length === 0 || problems.length > 0 || existing === undefined || tracks === undefined || saving}
+              onClick={save}
+            >
+              {saving ? "Saving…" : `Save ${rows.length} lessons in ${summary.size} tracks`}
+            </button>
+          </div>
+        </>
+      )}
+      {message && <p className="text-success">{message}</p>}
+      {error && <p className="text-error">{error}</p>}
+    </div>
   );
 }
 
