@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
+import { Link } from "react-router-dom";
 import "@fontsource/noto-sans-myanmar/400.css";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -50,7 +51,14 @@ export default function HouseholdDashboard() {
         </div>
       )}
 
-      <h2 style={{ marginTop: 0 }}>{selected.name}</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <h2 style={{ marginTop: 0 }}>{selected.name}</h2>
+        {selected.role === "teacher" && (
+          <Link to="/lessons" className="btn btn-brand" style={{ marginLeft: "auto" }}>
+            Lessons
+          </Link>
+        )}
+      </div>
 
       <PortalProfileSection personId={selected._id} role={selected.role} />
 

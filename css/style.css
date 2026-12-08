@@ -556,6 +556,61 @@ img { display: block; max-width: 100%; }
   font-weight: 500;
 }
 
+/* Levels (about.html — table written by students/scripts/render-about-levels.ts) */
+.levels-text { max-width: 72ch; }
+.levels-text p {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--ink-72);
+}
+.levels-text p + p { margin-top: 16px; }
+.levels-text strong { color: var(--ink); font-weight: 500; }
+.levels-table {
+  width: 100%;
+  max-width: 720px;
+  margin-top: 36px;
+  border-collapse: collapse;
+  border: 1px solid var(--ink-14);
+  font-size: 15px;
+}
+.levels-table th {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-56);
+  text-align: left;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ink-14);
+}
+.levels-table td {
+  padding: 14px 20px;
+  color: var(--ink-72);
+  border-bottom: 1px solid var(--ink-08);
+}
+.levels-table tr:last-child td { border-bottom: none; }
+.cefr-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.levels-sources {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--ink-56);
+}
+.levels-sources a {
+  color: var(--navy);
+  border-bottom: 1px solid rgba(45,49,139,0.2);
+}
+
 /* Board */
 .board {
   display: grid;

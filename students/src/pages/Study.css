@@ -1,0 +1,144 @@
+/* Public /study vault — same feel as /level: big tap targets for small,
+   shared phones. */
+
+.study-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  text-align: left;
+}
+
+.study-title {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  line-height: 1.15;
+  margin-bottom: 0.5rem;
+}
+
+.study-intro {
+  font-size: 1.05rem;
+  color: var(--ink-72);
+  margin-bottom: 1.25rem;
+}
+
+.study-page .lang-my {
+  display: block;
+  font-family: "Noto Sans Myanmar", var(--sans);
+  color: var(--navy);
+  margin-top: 0.15rem;
+}
+
+.study-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.study-tab {
+  min-height: 56px;
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: #fff;
+  border: 3px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.study-tab[aria-selected="true"] {
+  opacity: 1;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px #fff inset;
+}
+
+.study-message {
+  font-size: 1.1rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid var(--ink-14);
+  border-radius: 8px;
+}
+
+.study-hint {
+  font-size: 0.9rem;
+  color: var(--ink-56);
+  margin-bottom: 1rem;
+}
+
+.study-track {
+  margin-bottom: 1.75rem;
+}
+
+.study-track h2 {
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+.study-track ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Each lesson is a plain <a> so the browser's :visited state works. The
+   background must stay a fixed, opaque white: :visited may only change
+   colours, and it keeps the UNVISITED colour's alpha — so the ✓ can't start
+   as `fill: transparent` (it would stay invisible). Instead it's drawn in
+   the same white as the background, then recoloured when visited. */
+.study-lesson {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid var(--ink-14);
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.study-check {
+  flex: none;
+  fill: #fff;
+}
+
+.study-lesson-title {
+  flex: 1;
+}
+
+.study-open {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+/* Opaque grey (≈ --ink-56 on white): a semi-transparent colour would lose
+   its alpha under :visited and render as solid ink. */
+.study-lesson:visited {
+  color: #77777b;
+}
+
+.study-lesson:visited .study-check {
+  fill: var(--navy);
+}
+
+.study-lesson:visited .study-open {
+  color: #77777b;
+}
+
+.study-lesson:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}

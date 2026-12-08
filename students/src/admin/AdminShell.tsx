@@ -7,11 +7,17 @@ import "./admin.css";
 
 function AdminNav() {
   const { signOut } = useAuthActions();
+  const pendingLevelRequests = useQuery(api.levels.pendingRequestCount, {});
   return (
     <nav className="admin-nav">
       <Link to="/admin">Dashboard</Link>
       <Link to="/admin/pending">Pending</Link>
       <Link to="/admin/people">People</Link>
+      <Link to="/admin/levels">
+        Levels
+        {!!pendingLevelRequests && <span className="nav-count">{pendingLevelRequests}</span>}
+      </Link>
+      <Link to="/admin/lessons">Lessons</Link>
       <Link to="/admin/import">Import</Link>
       <Link to="/admin/sessions">Sessions</Link>
       <Link to="/admin/export">Export</Link>

@@ -2,6 +2,8 @@ import { v, ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin } from "./adminGuard";
 import type { Id } from "./_generated/dataModel";
+import { cefrValidator, sourceTestValidator } from "./lib/cambridgeResults";
+import { recomputeCurrentLevel } from "./lib/levels";
 
 function clean(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -110,6 +112,90 @@ export const register = mutation({
       createdAt: now,
       updatedAt: now,
     });
+  },
+});
+
+// Admin "Add new" on /admin/people. Approved from the start; optionally
+// records an initial (teacher-assessed) level. Returns the new id.
+export const createPerson = mutation({
+  args: {
+    name: v.string(),
+    nameBurmese: v.optional(v.string()),
+    nickname: v.optional(v.string()),
+    role: v.union(v.literal("student"), v.literal("teacher"), v.literal("aide"), v.literal("guest")),
+    email: v.optional(v.string()),
+    camp: v.optional(v.string()),
+    town: v.optional(v.string()),
+    region: v.optional(v.string()),
+    country: v.optional(v.string()),
+    birthdate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    initialLevel: v.optional(
+      v.object({
+        cefr: cefrValidator,
+        sourceTest: sourceTestValidator,
+        testDate: v.string(),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdmin(ctx);
+    const name = args.name.trim();
+    if (!name) {
+      throw new ConvexError("Name is required.");
+    }
+
+    const nickname = clean(args.nickname);
+    const nicknameLower = nickname?.toLowerCase();
+    if (nicknameLower) {
+      await assertNicknameAvailable(ctx, nicknameLower);
+    }
+
+    const town = clean(args.town);
+    const region = clean(args.region);
+    const country = clean(args.country);
+
+    const now = Date.now();
+    const id = await ctx.db.insert("people", {
+      name,
+      nameBurmese: clean(args.nameBurmese),
+      nickname,
+      nicknameLower,
+      aliases: nickname ? [nickname] : [],
+      role: args.role,
+      approvalStatus: "approved",
+      registrationSource: "admin",
+      email: clean(args.email)?.toLowerCase(),
+      camp: clean(args.camp),
+      location: town || region || country ? { town, region, country } : undefined,
+      birthdate: clean(args.birthdate),
+      notes: clean(args.notes),
+      approvedBy: admin.email,
+      approvedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    if (args.initialLevel) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(args.initialLevel.testDate)) {
+        throw new ConvexError("Level test date is required.");
+      }
+      await ctx.db.insert("levelRecords", {
+        personId: id,
+        cefr: args.initialLevel.cefr,
+        sourceTest: args.initialLevel.sourceTest,
+        testDate: args.initialLevel.testDate,
+        entrySource: "admin",
+        recordedBy: admin.email,
+        verified: true,
+        verifiedBy: admin.email,
+        verifiedAt: now,
+        createdAt: now,
+      });
+      await recomputeCurrentLevel(ctx, id);
+    }
+
+    return id;
   },
 });
 
@@ -244,6 +330,14 @@ export const mergeInto = mutation({
       await ctx.db.patch(record._id, { personId: targetId });
     }
 
+    const levels = await ctx.db
+      .query("levelRecords")
+      .withIndex("by_person", (q) => q.eq("personId", sourceId))
+      .collect();
+    for (const record of levels) {
+      await ctx.db.patch(record._id, { personId: targetId });
+    }
+
     const mergedAliases = new Set(target.aliases);
     mergedAliases.add(source.name);
     if (source.nickname) mergedAliases.add(source.nickname);
@@ -253,6 +347,7 @@ export const mergeInto = mutation({
       aliases: Array.from(mergedAliases),
       updatedAt: Date.now(),
     });
+    await recomputeCurrentLevel(ctx, targetId);
 
     await ctx.db.delete(sourceId);
   },
@@ -284,6 +379,14 @@ export const deletePerson = mutation({
       .withIndex("by_person", (q) => q.eq("personId", id))
       .collect();
     for (const record of duolingo) {
+      await ctx.db.delete(record._id);
+    }
+
+    const levels = await ctx.db
+      .query("levelRecords")
+      .withIndex("by_person", (q) => q.eq("personId", id))
+      .collect();
+    for (const record of levels) {
       await ctx.db.delete(record._id);
     }
 
